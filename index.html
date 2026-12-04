@@ -36,6 +36,10 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-off
 .btn.busy{opacity:.85;cursor:progress}
 .btn.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+.hide{display:none}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#pages img{display:block;width:100%;height:auto;margin:0 0 12px;border:1px solid var(--line);background:#fff}
+#plain{min-height:110px;margin-top:10px;font-size:.85rem}
 .msg{margin:10px 0 0;font-size:.92rem}
 .msg.err{color:var(--err)}.msg.ok{color:var(--acc)}
 </style>
@@ -57,6 +61,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-off
 
   <button class="btn" id="pdf" aria-disabled="true">Unduh PDF</button>
   <p class="msg" id="msg" role="status"></p>
+
+  <section id="sheet" class="card hide" style="margin-top:16px">
+    <h2 style="margin:0 0 6px;font-size:1.15rem">Hasil refleksimu</h2>
+    <p class="hint">HP: tekan-tahan gambar lalu pilih Simpan gambar, atau ambil screenshot. Laptop: klik kanan gambar lalu Simpan gambar. Kumpulkan sesuai arahan gurumu.</p>
+    <div id="pages"></div>
+    <button class="btn sec" id="copy">Salin teks</button>
+    <textarea id="plain" readonly aria-label="Teks refleksi"></textarea>
+  </section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -129,7 +141,70 @@ function setBusy(on,txt){
   if(on)setMsg(txt||"","");
 }
 
+function fname(){
+  var safe=$("nama").value.trim().replace(/[^\w\- ]+/g,"").replace(/\s+/g,"_")||"siswa";
+  return "Refleksi4F_"+$("kelas").value+"_"+$("absen").value+"_"+safe+".pdf";
+}
+function layout(){
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=20,maxW=170,y=M,p=0,items=[];
+  function add(t,b,sz){items.push({p:p,y:y,x:M,t:t,b:b,s:sz})}
+  function need(h){if(y+h>277){p++;y=M}}
+  doc.setFont("helvetica","bold");doc.setFontSize(15);
+  add("LKPD 22: REFLEKSI AKHIR PROYEK DENGAN MODEL 4F",1,15);y+=8;
+  add("Absen: "+$("absen").value+"    Nama: "+$("nama").value.trim()+"    Kelas: "+$("kelas").value,0,11);y+=4;
+  items.push({p:p,y:y,line:1});y+=8;
+  FIELDS.forEach(function(f,i){
+    need(14);add((i+1)+". "+f.t.toUpperCase(),1,12);y+=6;
+    doc.setFont("helvetica","normal");doc.setFontSize(11);
+    doc.splitTextToSize($("f_"+f.k).value.trim(),maxW).forEach(function(l){need(6);add(l,0,11);y+=5.5});
+    y+=6;
+  });
+  return {items:items,pages:p+1};
+}
+function makePdf(L){
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  L.items.forEach(function(it){
+    while(doc.getNumberOfPages()<=it.p)doc.addPage();
+    doc.setPage(it.p+1);
+    if(it.line){doc.setDrawColor(150);doc.line(20,it.y,190,it.y);return}
+    doc.setFont("helvetica",it.b?"bold":"normal");doc.setFontSize(it.s);doc.text(it.t,it.x,it.y);
+  });
+  return doc;
+}
+function makePages(L){
+  var k=794/210,out=[];
+  for(var i=0;i<L.pages;i++){
+    var c=document.createElement("canvas");c.width=794;c.height=1123;
+    var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,794,1123);x.fillStyle="#000";x.strokeStyle="#999";
+    L.items.forEach(function(it){
+      if(it.p!==i)return;
+      if(it.line){x.beginPath();x.moveTo(20*k,it.y*k);x.lineTo(190*k,it.y*k);x.stroke();return}
+      x.font=(it.b?"bold ":"")+Math.round(it.s*1.3333)+"px Helvetica,Arial,sans-serif";x.fillText(it.t,it.x*k,it.y*k);
+    });
+    out.push(c.toDataURL("image/png"));
+  }
+  return out;
+}
+function plainText(){
+  var t="LKPD 22: REFLEKSI AKHIR PROYEK (4F)\nAbsen: "+$("absen").value+" | Nama: "+$("nama").value.trim()+" | Kelas: "+$("kelas").value+"\n";
+  FIELDS.forEach(function(f,i){t+="\n"+(i+1)+". "+f.t.toUpperCase()+"\n"+$("f_"+f.k).value.trim()+"\n"});
+  return t;
+}
+function showSheet(imgs){
+  var box=$("pages");box.textContent="";
+  imgs.forEach(function(u,i){var im=document.createElement("img");im.src=u;im.alt="Halaman "+(i+1)+" refleksi";box.appendChild(im)});
+  $("plain").value=plainText();
+  $("sheet").classList.remove("hide");
+  $("sheet").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("copy").onclick=async function(){
+  var t=$("plain");
+  try{await navigator.clipboard.writeText(t.value);setMsg("Teks tersalin.","ok")}
+  catch(e){t.focus();t.select();try{document.execCommand("copy");setMsg("Teks tersalin.","ok")}catch(e2){setMsg("Salin manual: teks sudah terpilih di kotak.","")}}
+};
+
 $("pdf").onclick=async function(){
+  if(busy)return;
   var r=problems();
   FIELDS.forEach(function(f){check(f.k,true)});
   if(r.ident.length||r.bad.length){
@@ -142,38 +217,34 @@ $("pdf").onclick=async function(){
     return;
   }
   if(!window.jspdf){setMsg("Pustaka PDF gagal dimuat. Muat ulang halaman.","err");return}
-  if(busy)return;
   setBusy(true,"Menyiapkan PDF…");
+  var L=layout(),blob=makePdf(L).output("blob"),imgs=makePages(L),name=fname(),done=false;
   if(dl===undefined){try{dl=await claude.use("downloads")}catch(e){dl=null}}
-  if(!dl){setBusy(false);setMsg("Unduhan tidak tersedia di tampilan ini. Buka tautan di tab browser.","err");return}
-  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
-  var W=210,M=20,y=M,maxW=W-2*M;
-  function need(h){if(y+h>297-M){doc.addPage();y=M}}
-  doc.setFont("helvetica","bold");doc.setFontSize(15);
-  doc.text("LKPD 22: REFLEKSI AKHIR PROYEK DENGAN MODEL 4F",M,y);y+=8;
-  doc.setFont("helvetica","normal");doc.setFontSize(11);
-  doc.text("Absen: "+$("absen").value+"    Nama: "+$("nama").value.trim()+"    Kelas: "+$("kelas").value,M,y);y+=4;
-  doc.setDrawColor(150);doc.line(M,y,W-M,y);y+=8;
-  FIELDS.forEach(function(f,i){
-    need(14);
-    doc.setFont("helvetica","bold");doc.setFontSize(12);
-    doc.text((i+1)+". "+f.t.toUpperCase(),M,y);y+=6;
-    doc.setFont("helvetica","normal");doc.setFontSize(11);
-    doc.splitTextToSize($("f_"+f.k).value.trim(),maxW).forEach(function(line){need(6);doc.text(line,M,y);y+=5.5});
-    y+=6;
-  });
-  var safe=$("nama").value.trim().replace(/[^\w\- ]+/g,"").replace(/\s+/g,"_")||"siswa";
-  var p;
-  try{
-    p=dl.save({filename:"Refleksi4F_"+$("kelas").value+"_"+$("absen").value+"_"+safe+".pdf",data:doc.output("blob")});
-    setMsg("PDF dibuat. Menunggu konfirmasi unduhan: setujui jendela yang muncul.","");
-    await p;
-    setMsg("Selesai. PDF sudah diunduh, cek folder unduhanmu.","ok");
-  }catch(e){
-    var c=e&&e.code;
-    setMsg(c==="declined"?"Unduhan dibatalkan. Tekan Unduh PDF lagi bila ingin menyimpan.":c==="host_unavailable"?"Aplikasi ini tidak bisa menyimpan file. Buka tautan di browser.":"Unduhan gagal"+(c?" (kode: "+c+")":"")+". Coba lagi.","err");
+  if(dl){
+    try{
+      setMsg("PDF dibuat. Menunggu konfirmasi unduhan: setujui jendela yang muncul.","");
+      await dl.save({filename:name,data:blob});
+      setMsg("Selesai. PDF sudah diunduh, cek folder unduhanmu.","ok");done=true;
+    }catch(e){
+      if(e&&e.code==="declined"){setMsg("Unduhan dibatalkan. Tekan Unduh PDF lagi bila ingin menyimpan.","err");setBusy(false);return}
+    }
   }
-  setBusy(false,"");
+  if(!done&&navigator.canShare&&navigator.share){
+    try{
+      var f=new File([blob],name,{type:"application/pdf"});
+      if(navigator.canShare({files:[f]})){
+        await navigator.share({files:[f],title:"Refleksi 4F"});
+        setMsg("PDF dikirim ke menu bagikan perangkat. Pilih Simpan ke File atau aplikasi tujuan.","ok");done=true;
+      }
+    }catch(e){
+      if(e&&e.name==="AbortError"){setMsg("Dibatalkan. Tekan Unduh PDF lagi bila ingin menyimpan.","err");setBusy(false);return}
+    }
+  }
+  if(!done){
+    showSheet(imgs);
+    setMsg("Perangkat atau tampilan ini tidak mengizinkan unduh PDF langsung. Simpan hasilnya dari gambar di bawah.","ok");
+  }
+  setBusy(false);
 };
 var dl; // undefined = belum dimuat, null = tidak tersedia
 try{claude.use("downloads").then(function(d){dl=d},function(){dl=null})}catch(e){dl=null}
