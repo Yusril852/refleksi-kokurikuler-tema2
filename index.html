@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Refleksi Akhir Proyek (4F)</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1f2a24;--mute:#66706a;--line:#dcd8cc;--acc:#2f6b4f;--acc-ink:#fff;--soft:#e8f0ea;--err:#a33a2a;--ph:#9aa39d;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161b18;--card:#1f2622;--ink:#e8ece9;--mute:#9aa59f;--line:#34403a;--acc:#6fc096;--acc-ink:#0f1d15;--soft:#27342d;--err:#ec8d7c;--ph:#6f7b74}}
+:root[data-theme="dark"]{--bg:#161b18;--card:#1f2622;--ink:#e8ece9;--mute:#9aa59f;--line:#34403a;--acc:#6fc096;--acc-ink:#0f1d15;--soft:#27342d;--err:#ec8d7c;--ph:#6f7b74}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:.2em 0 .1em}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card.bad{border-color:var(--err)}
+.row{display:grid;grid-template-columns:100px 1fr 110px;gap:10px}
+@media (max-width:520px){.row{grid-template-columns:1fr 1fr}.row .nm{grid-column:1/-1}}
+label{display:block;font-weight:600;font-size:.9rem;margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:140px;resize:vertical}
+textarea::placeholder{color:var(--ph);opacity:1}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
+.f{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.f b{background:var(--soft);color:var(--acc);border-radius:8px;padding:0 9px;font-size:1.05rem}
+.f span{font-weight:700}
+.hint{color:var(--mute);font-size:.85rem;margin:0 0 8px}
+.cnt{font-size:.85rem;margin-top:4px;color:var(--mute)}
+.cnt.bad{color:var(--err);font-weight:600}
+.cnt.ok{color:var(--acc);font-weight:600}
+.btn{padding:12px 20px;border:0;border-radius:10px;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:700;cursor:pointer}
+.btn[aria-disabled="true"]{opacity:.5}
+.msg{margin:10px 0 0;font-size:.92rem}
+.msg.err{color:var(--err)}.msg.ok{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Refleksi Akhir Proyek</h1>
+  <p class="sub">Model 4F: Facts, Feelings, Findings, Future. Tulis dengan kalimatmu sendiri, lalu unduh sebagai PDF.</p>
+
+  <div class="card">
+    <div class="row">
+      <div><label for="absen">Absen</label><select id="absen"></select></div>
+      <div class="nm"><label for="nama">Nama</label><input id="nama" maxlength="60" autocomplete="name"></div>
+      <div><label for="kelas">Kelas</label><select id="kelas"></select></div>
+    </div>
+  </div>
+
+  <div id="fields"></div>
+
+  <button class="btn" id="pdf" aria-disabled="true">Unduh PDF</button>
+  <p class="msg" id="msg" role="status"></p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+var MIN=3; // minimal jumlah kalimat per bagian
+var FIELDS=[
+ {k:"facts",t:"Facts",h:"Peristiwa atau fakta yang terjadi. Kegiatan apa saja yang kamu ikuti? Mana yang paling berkesan?",
+  ex:"Contoh: Selama 22 pertemuan, saya telah mengikuti berbagai kegiatan mulai dari jalan pengamatan pancaindra (sensory walk), menulis teks deskripsi dalam bahasa Inggris, mengamati komponen biotik dan abiotik di taman sekolah, menulis beberapa puisi, hingga menyunting dan mendesain puisi tersebut di Canva menjadi halaman buku ukuran A4. Aktivitas yang paling berkesan bagi saya adalah mengamati pohon mahoni di lapangan lalu mengubahnya menjadi puisi berjudul “Penjaga Sejuk Halaman Sekolah”."},
+ {k:"feelings",t:"Feelings",h:"Perasaan yang dialami. Apa yang kamu rasakan di awal, saat proses, dan di akhir proyek?",
+  ex:"Contoh: Di awal proyek saya sempat merasa bingung dan kurang percaya diri karena tidak terbiasa menulis puisi dan belum paham cara mengatur margin di Canva. Saat revisi teks dan tata letak, saya sempat merasa agak lelah karena harus memperbaiki tulisan berulang kali. Namun, setelah desain halaman puisi saya selesai dengan rapi dan bebas dari salah ketik, saya merasa sangat lega, senang, dan bangga melihat hasil karya sendiri."},
+ {k:"findings",t:"Findings",h:"Pembelajaran atau hal baru yang ditemukan. Apa yang kamu pelajari dari proyek ini?",
+  ex:"Contoh: Dari proyek ini saya belajar bahwa ide menulis bisa ditemukan dari hal-hal sederhana di sekitar sekolah jika kita mengamatinya dengan teliti. Saya juga memahami cara memilih kata yang lebih puitis (diksi), menambah kosakata sifat dan cita-cita dalam bahasa Inggris, serta menguasai keterampilan dasar desain di Canva seperti mengatur jenis huruf, kontras warna, dan batas tepi halaman agar siap cetak."},
+ {k:"future",t:"Future",h:"Penerapan atau rencana ke depan. Bagaimana kamu akan memakai pelajaran ini?",
+  ex:"Contoh: Ke depannya, saya ingin terus melatih kebiasaan menulis dan berani menuangkan perasaan atau kepedulian terhadap lingkungan lewat karya tulisan. Keterampilan mendesain di Canva juga akan saya gunakan untuk membuat tugas-tugas poster atau presentasi pada mata pelajaran lain agar terlihat lebih rapi. Jika mengikuti proyek serupa lagi, saya berkomitmen untuk mengelola waktu lebih baik sejak pembuatan draf awal agar proses penyuntingan akhir berjalan lebih maksimal."}
+];
+var $=function(i){return document.getElementById(i)};
+
+function opt(sel,val,txt){var o=document.createElement("option");o.value=val;o.textContent=txt;sel.appendChild(o)}
+opt($("absen"),"","Pilih");for(var i=1;i<=32;i++)opt($("absen"),String(i),String(i));
+opt($("kelas"),"","Pilih");["7A","7B","7C","7D","7E","7F"].forEach(function(k){opt($("kelas"),k,k)});
+
+function sentences(t){
+  return t.split(/[.!?]+(?:\s+|$)/).filter(function(s){return s.trim().split(/\s+/).filter(Boolean).length>=3}).length;
+}
+
+FIELDS.forEach(function(f,i){
+  var c=document.createElement("div");c.className="card";c.id="card_"+f.k;
+  var h=document.createElement("div");h.className="f";
+  var b=document.createElement("b");b.textContent=(i+1)+".";
+  var s=document.createElement("span");s.textContent=f.t.toUpperCase();
+  h.appendChild(b);h.appendChild(s);
+  var p=document.createElement("p");p.className="hint";p.textContent=f.h;
+  var ta=document.createElement("textarea");ta.id="f_"+f.k;ta.placeholder=f.ex;ta.setAttribute("aria-label",f.t);
+  var n=document.createElement("div");n.className="cnt";n.id="c_"+f.k;
+  ta.addEventListener("input",function(){check(f.k,false);refresh()});
+  c.appendChild(h);c.appendChild(p);c.appendChild(ta);c.appendChild(n);
+  $("fields").appendChild(c);
+  check(f.k,false);
+});
+
+function check(k,warn){
+  var n=sentences($("f_"+k).value),ok=n>=MIN,el=$("c_"+k);
+  el.textContent=ok?("Kalimat: "+n+" ✓"):("Kalimat: "+n+" dari minimal "+MIN+(warn||n>0?". Tambahkan lagi dengan kalimatmu sendiri.":""));
+  el.className="cnt "+(ok?"ok":(warn?"bad":""));
+  $("card_"+k).classList.toggle("bad",!ok&&warn);
+  return ok;
+}
+
+function problems(){
+  var p=[];
+  if(!$("absen").value)p.push("nomor absen");
+  if(!$("nama").value.trim())p.push("nama");
+  if(!$("kelas").value)p.push("kelas");
+  var bad=[];FIELDS.forEach(function(f){if(sentences($("f_"+f.k).value)<MIN)bad.push(f.t)});
+  return {ident:p,bad:bad};
+}
+function refresh(){
+  var r=problems(),ok=!r.ident.length&&!r.bad.length;
+  $("pdf").setAttribute("aria-disabled",ok?"false":"true");
+  if(ok)setMsg("","");
+}
+["absen","nama","kelas"].forEach(function(i){$(i).addEventListener("input",refresh)});
+
+function setMsg(t,cls){var m=$("msg");m.textContent=t;m.className="msg "+(cls||"")}
+
+$("pdf").onclick=async function(){
+  var r=problems();
+  FIELDS.forEach(function(f){check(f.k,true)});
+  if(r.ident.length||r.bad.length){
+    var parts=[];
+    if(r.ident.length)parts.push("Lengkapi "+r.ident.join(", ")+".");
+    if(r.bad.length)parts.push("Jumlah kalimat belum cukup (minimal "+MIN+") di: "+r.bad.join(", ")+".");
+    setMsg(parts.join(" ")+" PDF belum bisa diunduh.","err");
+    var first=r.bad.length?$("card_"+FIELDS.filter(function(f){return sentences($("f_"+f.k).value)<MIN})[0].k):$("absen");
+    first.scrollIntoView({behavior:"smooth",block:"center"});
+    return;
+  }
+  if(!window.jspdf){setMsg("Pustaka PDF gagal dimuat. Muat ulang halaman.","err");return}
+  var dl=await claude.use("downloads");
+  if(!dl){setMsg("Unduhan tidak tersedia di tampilan ini. Buka tautan di tab browser.","err");return}
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  var W=210,M=20,y=M,maxW=W-2*M;
+  function need(h){if(y+h>297-M){doc.addPage();y=M}}
+  doc.setFont("helvetica","bold");doc.setFontSize(15);
+  doc.text("LKPD 22: REFLEKSI AKHIR PROYEK DENGAN MODEL 4F",M,y);y+=8;
+  doc.setFont("helvetica","normal");doc.setFontSize(11);
+  doc.text("Absen: "+$("absen").value+"    Nama: "+$("nama").value.trim()+"    Kelas: "+$("kelas").value,M,y);y+=4;
+  doc.setDrawColor(150);doc.line(M,y,W-M,y);y+=8;
+  FIELDS.forEach(function(f,i){
+    need(14);
+    doc.setFont("helvetica","bold");doc.setFontSize(12);
+    doc.text((i+1)+". "+f.t.toUpperCase(),M,y);y+=6;
+    doc.setFont("helvetica","normal");doc.setFontSize(11);
+    doc.splitTextToSize($("f_"+f.k).value.trim(),maxW).forEach(function(line){need(6);doc.text(line,M,y);y+=5.5});
+    y+=6;
+  });
+  var safe=$("nama").value.trim().replace(/[^\w\- ]+/g,"").replace(/\s+/g,"_")||"siswa";
+  try{
+    await dl.save({filename:"Refleksi4F_"+$("kelas").value+"_"+$("absen").value+"_"+safe+".pdf",data:doc.output("blob")});
+    setMsg("PDF siap. Cek hasil unduhanmu.","ok");
+  }catch(e){setMsg("Unduhan dibatalkan atau gagal. Coba lagi.","err")}
+};
+refresh();
+</script>
+</body>
+</html>
