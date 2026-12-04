@@ -33,6 +33,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-off
 .cnt.ok{color:var(--acc);font-weight:600}
 .btn{padding:12px 20px;border:0;border-radius:10px;background:var(--acc);color:var(--acc-ink);font:inherit;font-weight:700;cursor:pointer}
 .btn[aria-disabled="true"]{opacity:.5}
+.btn.busy{opacity:.85;cursor:progress}
+.btn.busy::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 .msg{margin:10px 0 0;font-size:.92rem}
 .msg.err{color:var(--err)}.msg.ok{color:var(--acc)}
 </style>
@@ -58,7 +61,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-off
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-var MIN=3; // minimal jumlah kalimat per bagian
+var MIN=75; // minimal jumlah kata per bagian
 var FIELDS=[
  {k:"facts",t:"Facts",h:"Peristiwa atau fakta yang terjadi. Kegiatan apa saja yang kamu ikuti? Mana yang paling berkesan?",
   ex:"Contoh: Selama 22 pertemuan, saya telah mengikuti berbagai kegiatan mulai dari jalan pengamatan pancaindra (sensory walk), menulis teks deskripsi dalam bahasa Inggris, mengamati komponen biotik dan abiotik di taman sekolah, menulis beberapa puisi, hingga menyunting dan mendesain puisi tersebut di Canva menjadi halaman buku ukuran A4. Aktivitas yang paling berkesan bagi saya adalah mengamati pohon mahoni di lapangan lalu mengubahnya menjadi puisi berjudul “Penjaga Sejuk Halaman Sekolah”."},
@@ -75,8 +78,8 @@ function opt(sel,val,txt){var o=document.createElement("option");o.value=val;o.t
 opt($("absen"),"","Pilih");for(var i=1;i<=32;i++)opt($("absen"),String(i),String(i));
 opt($("kelas"),"","Pilih");["7A","7B","7C","7D","7E","7F"].forEach(function(k){opt($("kelas"),k,k)});
 
-function sentences(t){
-  return t.split(/[.!?]+(?:\s+|$)/).filter(function(s){return s.trim().split(/\s+/).filter(Boolean).length>=3}).length;
+function words(t){
+  return t.trim().split(/\s+/).filter(Boolean).length;
 }
 
 FIELDS.forEach(function(f,i){
@@ -95,8 +98,8 @@ FIELDS.forEach(function(f,i){
 });
 
 function check(k,warn){
-  var n=sentences($("f_"+k).value),ok=n>=MIN,el=$("c_"+k);
-  el.textContent=ok?("Kalimat: "+n+" ✓"):("Kalimat: "+n+" dari minimal "+MIN+(warn||n>0?". Tambahkan lagi dengan kalimatmu sendiri.":""));
+  var n=words($("f_"+k).value),ok=n>=MIN,el=$("c_"+k);
+  el.textContent=ok?("Kata: "+n+" ✓"):("Kata: "+n+" dari minimal "+MIN+(warn||n>0?". Tambahkan lagi dengan kalimatmu sendiri.":""));
   el.className="cnt "+(ok?"ok":(warn?"bad":""));
   $("card_"+k).classList.toggle("bad",!ok&&warn);
   return ok;
@@ -107,7 +110,7 @@ function problems(){
   if(!$("absen").value)p.push("nomor absen");
   if(!$("nama").value.trim())p.push("nama");
   if(!$("kelas").value)p.push("kelas");
-  var bad=[];FIELDS.forEach(function(f){if(sentences($("f_"+f.k).value)<MIN)bad.push(f.t)});
+  var bad=[];FIELDS.forEach(function(f){if(words($("f_"+f.k).value)<MIN)bad.push(f.t)});
   return {ident:p,bad:bad};
 }
 function refresh(){
@@ -118,6 +121,13 @@ function refresh(){
 ["absen","nama","kelas"].forEach(function(i){$(i).addEventListener("input",refresh)});
 
 function setMsg(t,cls){var m=$("msg");m.textContent=t;m.className="msg "+(cls||"")}
+var busy=false;
+function setBusy(on,txt){
+  busy=on;var b=$("pdf");
+  b.classList.toggle("busy",on);b.setAttribute("aria-busy",on?"true":"false");
+  b.textContent=on?"Memproses…":"Unduh PDF";
+  if(on)setMsg(txt||"","");
+}
 
 $("pdf").onclick=async function(){
   var r=problems();
@@ -125,15 +135,17 @@ $("pdf").onclick=async function(){
   if(r.ident.length||r.bad.length){
     var parts=[];
     if(r.ident.length)parts.push("Lengkapi "+r.ident.join(", ")+".");
-    if(r.bad.length)parts.push("Jumlah kalimat belum cukup (minimal "+MIN+") di: "+r.bad.join(", ")+".");
+    if(r.bad.length)parts.push("Jumlah kata belum cukup (minimal "+MIN+") di: "+r.bad.join(", ")+".");
     setMsg(parts.join(" ")+" PDF belum bisa diunduh.","err");
-    var first=r.bad.length?$("card_"+FIELDS.filter(function(f){return sentences($("f_"+f.k).value)<MIN})[0].k):$("absen");
+    var first=r.bad.length?$("card_"+FIELDS.filter(function(f){return words($("f_"+f.k).value)<MIN})[0].k):$("absen");
     first.scrollIntoView({behavior:"smooth",block:"center"});
     return;
   }
   if(!window.jspdf){setMsg("Pustaka PDF gagal dimuat. Muat ulang halaman.","err");return}
-  var dl=await claude.use("downloads");
-  if(!dl){setMsg("Unduhan tidak tersedia di tampilan ini. Buka tautan di tab browser.","err");return}
+  if(busy)return;
+  setBusy(true,"Menyiapkan PDF…");
+  if(dl===undefined){try{dl=await claude.use("downloads")}catch(e){dl=null}}
+  if(!dl){setBusy(false);setMsg("Unduhan tidak tersedia di tampilan ini. Buka tautan di tab browser.","err");return}
   var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
   var W=210,M=20,y=M,maxW=W-2*M;
   function need(h){if(y+h>297-M){doc.addPage();y=M}}
@@ -151,11 +163,20 @@ $("pdf").onclick=async function(){
     y+=6;
   });
   var safe=$("nama").value.trim().replace(/[^\w\- ]+/g,"").replace(/\s+/g,"_")||"siswa";
+  var p;
   try{
-    await dl.save({filename:"Refleksi4F_"+$("kelas").value+"_"+$("absen").value+"_"+safe+".pdf",data:doc.output("blob")});
-    setMsg("PDF siap. Cek hasil unduhanmu.","ok");
-  }catch(e){setMsg("Unduhan dibatalkan atau gagal. Coba lagi.","err")}
+    p=dl.save({filename:"Refleksi4F_"+$("kelas").value+"_"+$("absen").value+"_"+safe+".pdf",data:doc.output("blob")});
+    setMsg("PDF dibuat. Menunggu konfirmasi unduhan: setujui jendela yang muncul.","");
+    await p;
+    setMsg("Selesai. PDF sudah diunduh, cek folder unduhanmu.","ok");
+  }catch(e){
+    var c=e&&e.code;
+    setMsg(c==="declined"?"Unduhan dibatalkan. Tekan Unduh PDF lagi bila ingin menyimpan.":c==="host_unavailable"?"Aplikasi ini tidak bisa menyimpan file. Buka tautan di browser.":"Unduhan gagal"+(c?" (kode: "+c+")":"")+". Coba lagi.","err");
+  }
+  setBusy(false,"");
 };
+var dl; // undefined = belum dimuat, null = tidak tersedia
+try{claude.use("downloads").then(function(d){dl=d},function(){dl=null})}catch(e){dl=null}
 refresh();
 </script>
 </body>
