@@ -56,7 +56,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-off
   <div class="card">
     <div class="row">
       <div><label for="absen">Absen</label><select id="absen"></select></div>
-      <div class="nm"><label for="nama">Nama</label><input id="nama" maxlength="60" autocomplete="name"></div>
+      <div class="nm"><label for="nama">Nama</label><input id="nama" maxlength="60" autocomplete="name"><select id="namaSel" class="hide" aria-label="Nama"></select></div>
       <div><label for="kelas">Kelas</label><select id="kelas"></select></div>
     </div>
   </div>
@@ -138,6 +138,17 @@ function refresh(){
   if(ok)setMsg("","");
 }
 ["absen","nama","kelas"].forEach(function(i){$(i).addEventListener("input",refresh)});
+var NAMA={"7F":["AMRAN HAIDAR ALMAIRI TSAQIB","ANGGUN DESLITA MAHARANI","AQILA TRIA APRILIA","AQILLA AULIYA","ARHAB APRELINO WARDANA","ARKIS ALMAQHVIRA SHANUM","AULIA HALIMATUS SA'DIYAH","BELGIS FATIMATUZ ZAHRA","BIYAN MAULANA RAHMATULLAH","CINTYA FEBRIANI KUSUMAWATI","DIRGA INU SAPUTRA","DWI PURNOMO","ELSA VANIA DEWI","FIRA FAZILLA","HAQ QUL AZ-DZIKRA","KHALIFAH NUSANTARA MASMAN","M JAZZA EL AUFA","M. AKMAL PRADIPTA PUTRA","MAKAYLA ANAYA HUMAERA MARGONO","MALIK AL ASYTAR","MUHAMMAD BIMA PRATAMA","MUHAMMAD ZADA FADLULLAH","NABILA HASNA AMIRA","NABIZAR ALMER KOSWARA","RAKHA ADIS SAFARAZ","RESA RAMADHANI","REZA RAMADHANI","RISKA PUTRI","SAFEEA RIZKI APRILIANNA","SAFIRA KHAIRUNNISA","WAHYU RIZKY RAMADHAN","ZAHIRA AQILA RAMADHANI"]};
+opt($("namaSel"),"","Pilih nama");NAMA["7F"].forEach(function(n){opt($("namaSel"),n,n)});
+function syncNama(){
+  var pick=!!NAMA[$("kelas").value];
+  $("namaSel").classList.toggle("hide",!pick);
+  $("nama").classList.toggle("hide",pick);
+  $("nama").value=pick?$("namaSel").value:"";
+  refresh();
+}
+$("kelas").addEventListener("change",syncNama);
+$("namaSel").addEventListener("change",function(){$("nama").value=$("namaSel").value;refresh()});
 
 function setMsg(t,cls){var m=$("msg");m.textContent=t;m.className="msg "+(cls||"")}
 var busy=false;
